@@ -1,0 +1,68 @@
+/*
+  Render the report as text, CSV, or a JSON object.
+  Text and CSV round minutes and percentages to one decimal. JSON values are not rounded.
+*/
+(
+  $pct := function($x) { $type($x) = "number" ? $fixed($x * 100, 1) & "%" : "n/a" };
+  $cellMin := function($x) { $type($x) = "number" ? $fixed($x, 1) : "" };
+  $cellPct := function($x) { $type($x) = "number" ? $fixed($x * 100, 1) : "n/a" };
+  $csvCell := function($s) { $contains($s, /[,"\r\n]/) ? "\"" & $replace($s, "\"", "\"\"") & "\"" : $s };
+  $csvLine := function($cells) { $join([$map($cells, function($c) { $csvCell($string($c)) })], ",") };
+
+  $w := $max([8, $map(rows, function($r) { $length($r.machine) })]);
+  $sw := $max([6, $map(rows, function($r) { $length($r.shift) })]);
+  $textRow := function($r) {
+    $pad($r.machine, $w) & "  " & $pad($r.date = null ? "TOTAL" : $r.date, 10) & " "
+    & $pad($r.date = null ? "" : $r.shift, $sw) & " PPT " & $fixed($r.ppt_min, 1)
+    & "  A " & $pct($r.availability) & "  P " & $pct($r.performance) & "  Q " & $pct($r.quality)
+    & "  OEE " & $pct($r.oee_headline) & "  good " & $r.good & "/" & $r.total
+  };
+  $paretoLines := $count(pareto.rows) = 0 ? ["(no loss)"] : (
+    $nw := $max([pareto.rows.$length(name)]);
+    [pareto.rows.(
+      $pad(name, $nw) & "  " & $pad($fixed(minutes, 1), -8) & " min  " & $pad($fixed(pct, 1), -5)
+      & "%  cum " & $pad($fixed(cum_pct, 1), -5) & "%  " & $pad("", $floor(pct / 2), "#")
+    )]
+  );
+  $rowsOf := function($m) { [$filter(rows, function($r) { $r.machine = $m })] };
+
+  $text := function() {
+    $join($append($append($reduce(totals, function($acc, $t) {
+      $append($append($acc, [$map($rowsOf($t.machine), $textRow)]), [$textRow($t)])
+    }, []), ["", "Top 5 losses by reason, all machines and shifts"]), $paretoLines), "\n") & "\n"
+  };
+
+  $columns := ["machine", "date", "shift", "st_min", "pst_min", "ppt_min", "dt_min", "rt_min",
+    "ipt_min", "git_min", "total", "good", "availability_pct", "performance_pct", "quality_pct",
+    "oee_pct", "oee_direct_pct", "loss_availability_min", "loss_performance_min",
+    "loss_quality_min", "unknown_min"];
+  $csv := function() {
+    $join($append([$csvLine($columns)], [$map(rows, function($r) { $csvLine([
+      $r.machine, $r.date, $r.shift, $cellMin($r.st_min), $cellMin($r.pst_min), $cellMin($r.ppt_min),
+      $cellMin($r.dt_min), $cellMin($r.rt_min), $cellMin($r.ipt_min), $cellMin($r.git_min),
+      $r.total, $r.good, $cellPct($r.availability), $cellPct($r.performance), $cellPct($r.quality),
+      $cellPct($r.oee), $cellPct($r.oee_direct), $cellMin($r.loss_availability_min),
+      $cellMin($r.loss_performance_min), $cellMin($r.loss_quality_min), $cellMin($r.unknown_min)
+    ]) })]), "\n") & "\n"
+  };
+
+  $public := function($r) { {
+    "machine": $r.machine, "date": $r.date, "shift": $r.shift, "st_min": $r.st_min,
+    "pst_min": $r.pst_min, "ppt_min": $r.ppt_min, "dt_min": $r.dt_min, "rt_min": $r.rt_min,
+    "ipt_min": $r.ipt_min, "git_min": $r.git_min, "total": $r.total, "good": $r.good,
+    "availability": $r.availability, "performance": $r.performance, "quality": $r.quality,
+    "oee": $r.oee, "oee_direct": $r.oee_direct, "oee_headline": $r.oee_headline,
+    "loss_availability_min": $r.loss_availability_min, "loss_performance_min": $r.loss_performance_min,
+    "loss_quality_min": $r.loss_quality_min, "unknown_min": $r.unknown_min,
+    "downtime_by_reason": $r.downtime_by_reason
+  } };
+
+  format = "text" ? $text()
+  : format = "csv" ? $csv()
+  : {
+      "rows": [$map(rows, $public)],
+      "totals": [$map(totals, $public)],
+      "pareto": [pareto.rows],
+      "findings": [findings]
+    }
+)

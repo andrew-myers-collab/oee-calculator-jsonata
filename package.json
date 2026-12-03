@@ -1,0 +1,17 @@
+{
+  "name": "oee-calculator-jsonata",
+  "version": "1.0.0",
+  "description": "OEE per machine and shift, with a loss Pareto and data checks, written as JSONata expressions.",
+  "license": "MIT",
+  "private": true,
+  "type": "commonjs",
+  "bin": { "oee-jsonata": "bin/oee.js" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node demo.js"
+  },
+  "dependencies": {
+    "jsonata": "2.3.1"
+  }
+}

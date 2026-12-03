@@ -1,0 +1,5 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "SHF001 error   : shifts do not tile 24 hours without overlap (total 1380 min)\nSHF002 error   : break 15:00-15:30 is outside shift DAY\nSHF002 error   : break 02:00-02:00 is outside shift NIGHT\n"
+}

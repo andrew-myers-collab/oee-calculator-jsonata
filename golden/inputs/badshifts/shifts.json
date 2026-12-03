@@ -1,0 +1,8 @@
+{
+  "utc_offset": "-06:00",
+  "shifts": [
+    {"name": "DAY", "start": "06:00", "end": "14:00", "breaks": [["15:00", "15:30"]]},
+    {"name": "SWING", "start": "14:00", "end": "21:00", "breaks": []},
+    {"name": "NIGHT", "start": "22:00", "end": "06:00", "breaks": [["02:00", "02:00"]]}
+  ]
+}

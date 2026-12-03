@@ -1,0 +1,5 @@
+{
+  "exit": 1,
+  "stdout": "OEE001 error   DEMO-M01 2026-11-02 DAY: performance 123.5% is above 100%: check ideal cycle time and counts\nOEE011 error   DEMO-M01 2026-11-02 08:00: two state rows at the same time (lines 3 and 4)\nOEE012 error   DEMO-M01 2026-11-02 08:00: count row line 3: total 50, good 60\nOEE013 error   DEMO-M01 2026-11-02 12:00: product 'DEMO-P999' is not in the products file (line 4)\nOEE014 info    DEMO-M01 2026-11-02 DAY: RUN during a break for 30.0 min, counted as planned\nOEE015 error   DEMO-M01 2026-11-02 09:00: DOWN row without a reason (line 6)\n",
+  "stderr": ""
+}

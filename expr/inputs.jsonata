@@ -1,0 +1,145 @@
+/*
+  Stage 1: inputs.
+  Turn the raw CSV rows, the shifts JSON, and the command options into typed values.
+  Any bad input stops the run with $error (exit code 2).
+  Times are minutes since 1970-01-01 00:00 UTC.
+*/
+(
+  $in := $;
+  $strip := function($s) { $replace($s, /^\s+|\s+$/, "") };
+  $q := function($s) { "'" & $s & "'" };
+  $mod1440 := function($x) { ($x % 1440 + 1440) % 1440 };
+
+  /* Rows of one CSV file as objects with the given columns, trimmed. */
+  $table := function($f, $cols) { (
+    $missing := [$filter($cols, function($c) { $not($c in $f.header) })];
+    $count($missing) > 0
+      ? $error($f.path & ": missing column(s) " & $join($missing, ", "))
+      : [$map($f.rows, function($r) {
+          $merge([{"line": $r.line}, $map($cols, function($c) { {$c: $strip($lookup($r.cells, $c))} })])
+        })]
+  ) };
+
+  $toInt := function($text) { (
+    $m := $match($text, /^([+-]?)(\d+)$/);
+    $m ? $number(($m.groups[0] = "-" ? "-" : "") & $m.groups[1])
+  ) };
+
+  $toFloat := function($text) { (
+    $m := $match($text, /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
+    $g := $m.groups;
+    ($m and ($g[1] or $g[2]))
+      ? $number(($g[0] = "-" ? "-" : "") & ($g[1] ? $g[1] : "0") & ($g[2] ? "." & $g[2] : "") & ($g[3] ? "e" & $g[3] : ""))
+  ) };
+
+  /* Days since 1970-01-01 for a real calendar date YYYY-MM-DD, else nothing. */
+  $epochDay := function($date) { (
+    $ms := $match($date, /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/) ? $toMillis($date & "T00:00:00Z");
+    ($type($ms) = "number" and $fromMillis($ms, "[Y0001]-[M01]-[D01]") = $date) ? $ms / 86400000
+  ) };
+
+  /* ISO 8601 timestamp with a UTC offset to minutes since the epoch. */
+  $parseTs := function($text, $where) { (
+    $m := $match($text, /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?(Z|[+-]\d{2}:?\d{2})?)?$/);
+    $g := $m.groups;
+    $day := $m ? $epochDay($g[0]);
+    $h := $g[1] ? $number($g[1]) : 0;
+    $mi := $g[2] ? $number($g[2]) : 0;
+    $s := $g[3] ? $number($g[3]) : 0;
+    $o := $g[4] ? $match($g[4], /^([+-])(\d{2}):?(\d{2})$/).groups;
+    $off := $o ? ($o[0] = "-" ? -1 : 1) * ($number($o[1]) * 60 + $number($o[2])) : 0;
+    $not($exists($day) and $h <= 23 and $mi <= 59 and $s < 60)
+      ? $error($where & ": bad timestamp " & $q($text))
+      : $g[4]
+        ? ($day * 86400 + $h * 3600 + $mi * 60 + $s - $off * 60) / 60
+        : $error($where & ": timestamp " & $q($text) & " has no UTC offset")
+  ) };
+
+  $int := function($text, $where, $name) { (
+    $n := $toInt($text);
+    $exists($n) ? $n : $error($where & ": " & $name & " " & $q($text) & " is not an integer")
+  ) };
+
+  $states := [$map($table($in.states, ["timestamp", "machine", "state", "reason"]), function($r) { (
+    $where := $in.states.path & " line " & $r.line;
+    $r.state in ["RUN", "DOWN", "PLANNED", "IDLE"]
+      ? true : $error($where & ": state " & $q($r.state) & " is not one of RUN, DOWN, PLANNED, IDLE");
+    $r.machine = "" ? $error($where & ": empty machine");
+    {"ts": $parseTs($r.timestamp, $where), "machine": $r.machine, "state": $r.state,
+     "reason": $r.reason, "line": $r.line}
+  ) })];
+
+  $counts := [$map($table($in.counts, ["timestamp", "machine", "product", "total", "good"]), function($r) { (
+    $where := $in.counts.path & " line " & $r.line;
+    $ts := $parseTs($r.timestamp, $where);
+    $total := $int($r.total, $where, "total");
+    $good := $int($r.good, $where, "good");
+    {"ts": $ts, "machine": $r.machine, "product": $r.product, "total": $total, "good": $good, "line": $r.line}
+  ) })];
+
+  $products := $reduce($table($in.products, ["product", "ideal_cycle_s"]), function($acc, $r) { (
+    $where := $in.products.path & " line " & $r.line;
+    $cycle := $toFloat($r.ideal_cycle_s);
+    $exists($cycle) ? true : $error($where & ": ideal_cycle_s " & $q($r.ideal_cycle_s) & " is not a number");
+    $cycle > 0 ? true : $error($where & ": ideal_cycle_s must be greater than 0");
+    $exists($lookup($acc, $r.product)) ? $error($where & ": duplicate product " & $q($r.product));
+    $merge([$acc, {$r.product: $cycle}])
+  ) }, {});
+
+  /* Shifts file. */
+  $sp := $in.shifts.path;
+  $bad := function($msg) { $error($sp & ": invalid shifts file: " & $msg) };
+  $hhmm := function($t) { (
+    $m := $match($strip($string($t)), /^(\d{2}):(\d{2})$/);
+    ($m and $number($m.groups[0]) <= 23 and $number($m.groups[1]) <= 59)
+      ? $number($m.groups[0]) * 60 + $number($m.groups[1])
+      : $bad("bad time " & $q($string($t)) & ", expected HH:MM")
+  ) };
+  $data := $in.shifts.data;
+  $type($data) = "object" ? true : $bad("the top level is not an object");
+  $exists($data.utc_offset) ? true : $bad("missing utc_offset");
+  $om := $match($strip($string($data.utc_offset)), /^([+-])(\d{2}):(\d{2})$/);
+  ($om and $number($om.groups[2]) <= 59)
+    ? true : $bad("bad utc_offset " & $q($string($data.utc_offset)) & ", expected +HH:MM or -HH:MM");
+  $offset := ($om.groups[0] = "-" ? -1 : 1) * ($number($om.groups[1]) * 60 + $number($om.groups[2]));
+  $type($data.shifts) = "array" ? true : $bad("missing shifts list");
+  $shifts := [$map($data.shifts, function($s) { (
+    $type($s) = "object" ? true : $bad("a shift is not an object");
+    $exists($s.name) and $exists($s.start) and $exists($s.end) ? true : $bad("a shift needs name, start, and end");
+    $start := $hhmm($s.start);
+    $end := $hhmm($s.end);
+    $raw := $exists($s.breaks) ? $s.breaks : [];
+    $type($raw) = "array" ? true : $bad("breaks of shift " & $q($string($s.name)) & " is not a list");
+    $dur := $mod1440($end - $start);
+    {
+      "name": $string($s.name),
+      "start": $start,
+      "end": $end,
+      /* A shift that ends before it starts crosses midnight. */
+      "duration": $dur = 0 ? 1440 : $dur,
+      "breaks": [$map($raw, function($b) { (
+        ($type($b) = "array" and $count($b) = 2) ? true : $bad("a break must be [start, end]");
+        $a := $hhmm($b[0]);
+        $z := $hhmm($b[1]);
+        {"a": $a, "b": $z, "off": $mod1440($a - $start), "len": $mod1440($z - $a)}
+      ) })]
+    }
+  ) })];
+  $count($shifts) = 0 ? $error($sp & ": no shifts defined");
+
+  /* Command options: --from and --to are local shift start dates. */
+  $date := function($text) { (
+    $d := $exists($text) ? $epochDay($text);
+    ($exists($text) and $not($exists($d))) ? $error("bad date " & $q($text) & ", expected YYYY-MM-DD") : $d
+  ) };
+
+  {
+    "states": $states,
+    "counts": $counts,
+    "products": $products,
+    "cfg": {"offset": $offset, "shifts": $shifts},
+    "fromDay": $date($in.options.from),
+    "toDay": $date($in.options.to),
+    "machine": $in.options.machine
+  }
+)

@@ -1,0 +1,5 @@
+{
+  "exit": 1,
+  "stdout": "name,minutes,pct,cum_pct\nSpeed and minor stops,557.2,48.2,48.2\nCOOLANT,510.0,44.1,92.3\nMOLD-CHANGE,45.0,3.9,96.2\nJAM-OUTFEED,20.0,1.7,97.9\nScrap and rework,14.4,1.2,99.1\n(blank),10.0,0.9,100.0\n",
+  "stderr": "OEE010 error   DEMO-M03 2026-11-05 A: 70.0 min before the first state row left out of ST and PPT\nOEE012 error   DEMO-M03 2026-11-05 16:00: count row line 8: total -5, good 0\nOEE014 info    DEMO-M03 2026-11-05 A: RUN during a break for 20.0 min, counted as planned\nOEE014 info    DEMO-M03 2026-11-05 B: RUN during a break for 20.0 min, counted as planned\nOEE014 info    DEMO-M04 2026-11-05 B: RUN during a break for 20.0 min, counted as planned\nOEE015 error   DEMO-M03 2026-11-05 10:50: DOWN row without a reason (line 5)\nOEE016 warning DEMO-M03 2026-11-05 15:00: counts logged while state is DOWN\nOEE016 warning DEMO-M03 2026-11-05 15:20: counts logged while state is DOWN\nOEE016 warning DEMO-M03 2026-11-05 23:00: counts logged while state is PLANNED\nOEE016 warning DEMO-M04 2026-11-05 10:00: counts logged while state is PLANNED\n"
+}

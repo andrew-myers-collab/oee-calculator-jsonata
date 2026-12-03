@@ -1,0 +1,5 @@
+{
+  "exit": 0,
+  "stdout": "Loss Pareto by reason (minutes)\nSpeed and minor stops     750.0 min   63.6%  cum  63.6%  ###############################\nScrap and rework          168.8 min   14.3%  cum  77.9%  #######\nJAM-INFEED                 70.0 min    5.9%  cum  83.9%  ##\n",
+  "stderr": ""
+}

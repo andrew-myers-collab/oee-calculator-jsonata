@@ -1,0 +1,52 @@
+/*
+  Stage 6: OEE formulas. All times are minutes. null means n/a.
+    PPT = ST - PST          RT = PPT - DT
+    A = RT / PPT            P = IPT / RT          Q = good / total
+    OEE = A x P x Q         OEE_direct = GIT / PPT (the headline value)
+  Losses: availability = DT, performance = RT - IPT, quality = IPT - GIT.
+  Zero rules: PPT = 0 gives all n/a and no loss. RT = 0 gives P n/a and OEE 0.
+  total = 0 gives Q n/a. Values are never capped.
+*/
+(
+  $eps := 1e-9;
+  $metrics := function($r) { (
+    $ppt := $r.st - $r.pst;
+    $rt := $ppt - $r.dt;
+    $a := $ppt < $eps ? null : $rt / $ppt;
+    $q := ($ppt < $eps or $r.total = 0) ? null : $r.good / $r.total;
+    $p := ($ppt < $eps or $rt < $eps) ? null : $r.ipt / $rt;
+    $oee := $ppt < $eps ? null : $rt < $eps ? 0 : $type($q) = "number" ? $a * $p * $q : null;
+    $direct := $ppt < $eps ? null : $rt < $eps ? 0 : $r.git / $ppt;
+    {
+      "machine": $r.machine,
+      "date": $r.date,
+      "shift": $r.shift,
+      "st_min": $r.st,
+      "pst_min": $r.pst,
+      "ppt_min": $ppt,
+      "dt_min": $r.dt,
+      "rt_min": $rt,
+      "ipt_min": $r.ipt,
+      "git_min": $r.git,
+      "total": $r.total,
+      "good": $r.good,
+      "availability": $a,
+      "performance": $p,
+      "quality": $q,
+      "oee": $oee,
+      "oee_direct": $direct,
+      "oee_headline": $direct,
+      "loss_availability_min": $ppt < $eps ? null : $r.dt,
+      "loss_performance_min": $ppt < $eps ? null : $rt - $r.ipt,
+      "loss_quality_min": $ppt < $eps ? null : $r.ipt - $r.git,
+      "unknown_min": $r.unknown,
+      "downtime_by_reason": $r.dt_by_reason,
+      "unknown_raw_min": $r.unknown_raw,
+      "run_in_break_min": $r.run_in_break
+    }
+  ) };
+  {
+    "rows": [$map(rows, $metrics)],
+    "totals": [$map(totals, $metrics)]
+  }
+)

@@ -1,0 +1,97 @@
+/*
+  Stage 5: times and counts per machine and shift instance.
+  A state lasts until the next row of the same machine. The last row ends at w1.
+  Each state span is cut at shift edges and break edges.
+  Time inside a break is planned stop time, whatever the logged state.
+  A count belongs to the shift that holds its timestamp (start < ts <= end).
+  Machine totals add the times and counts of their shifts.
+*/
+(
+  $insts := instances;
+  $w1 := w1;
+  $prods := products;
+  $okCounts := ok;
+  $states := states;
+
+  /* Cut [lo, hi) at the break edges inside it. Mark each piece as in or out of a break. */
+  $split := function($lo, $hi, $span, $breaks) { (
+    $edges := [$breaks.a, $breaks.b];
+    $cuts := [$sort($distinct([$lo, $hi, $filter($edges, function($x) { $x > $lo and $x < $hi })]))];
+    [$map([0..$count($cuts) - 2], function($k) { (
+      $a := $cuts[$k];
+      $b := $cuts[$k + 1];
+      {
+        "minutes": $b - $a,
+        "state": $span.state,
+        "reason": $span.reason,
+        "inBreak": $count($filter($breaks, function($x) { $x.a <= $a and $b <= $x.b })) > 0
+      }
+    ) })]
+  ) };
+
+  $shiftRaw := function($m, $spans, $inst) { (
+    $pieces := $reduce($spans, function($acc, $sp) { (
+      $lo := $max([$sp.lo, $inst.start]);
+      $hi := $min([$sp.hi, $inst.end]);
+      $hi > $lo ? $append($acc, $split($lo, $hi, $sp, $inst.breaks)) : $acc
+    ) }, []);
+    $minutes := function($pred) { $sum([$filter($pieces, $pred).minutes]) };
+    $down := [$filter($pieces, function($p) { $not($p.inBreak) and $p.state = "DOWN" })].{
+      "reason": reason = "" ? "(blank)" : reason, "minutes": minutes
+    };
+    $byReason := $merge([{}, $down{reason: $sum(minutes)}]);
+    $known := $sum([$pieces.minutes]);
+    $cs := [$filter($okCounts, function($c) { $c.machine = $m and $c.ts > $inst.start and $c.ts <= $inst.end })];
+    {
+      "machine": $m,
+      "date": $inst.date,
+      "shift": $inst.name,
+      "st": $known,
+      "pst": $minutes(function($p) { $p.inBreak })
+        + $minutes(function($p) { $not($p.inBreak) and $p.state = "PLANNED" })
+        + $minutes(function($p) { $not($p.inBreak) and $p.state = "IDLE" }),
+      "dt": $sum([$each($byReason, function($v) { $v })]),
+      "ipt": $sum([$cs.(total * $lookup($prods, product) / 60)]),
+      "git": $sum([$cs.(good * $lookup($prods, product) / 60)]),
+      "total": $sum([$cs.total]),
+      "good": $sum([$cs.good]),
+      "dt_by_reason": $byReason,
+      "unknown_raw": ($inst.end - $inst.start) - $known,
+      "run_in_break": $minutes(function($p) { $p.inBreak and $p.state = "RUN" })
+    }
+  ) };
+
+  $perMachine := [$map(machines, function($m) { (
+    $rows := [$sort($filter($states, function($s) { $s.machine = $m }), function($x, $y) { $x.ts > $y.ts })];
+    $n := $count($rows);
+    $spans := [$map($rows, function($r, $i) {
+      {"lo": $r.ts, "hi": $i + 1 < $n ? $rows[$i + 1].ts : $w1, "state": $r.state, "reason": $r.reason}
+    })];
+    $shifts := [$map($insts, function($inst) { (
+      $raw := $shiftRaw($m, $spans, $inst);
+      $merge([$raw, {"unknown": $max([$raw.unknown_raw, 0])}])
+    ) })];
+    {
+      "shifts": $shifts,
+      "total": {
+        "machine": $m,
+        "date": null,
+        "shift": "TOTAL",
+        "st": $sum([$shifts.st]),
+        "pst": $sum([$shifts.pst]),
+        "dt": $sum([$shifts.dt]),
+        "ipt": $sum([$shifts.ipt]),
+        "git": $sum([$shifts.git]),
+        "total": $sum([$shifts.total]),
+        "good": $sum([$shifts.good]),
+        "dt_by_reason": $merge([{}, $shifts.$each(dt_by_reason, function($v, $k) { {"k": $k, "v": $v} }){k: $sum(v)}]),
+        "unknown": $sum([$shifts.unknown])
+      }
+    }
+  ) })];
+
+  {
+    "rows": [$perMachine.shifts],
+    "totals": [$perMachine.total]
+  }
+)

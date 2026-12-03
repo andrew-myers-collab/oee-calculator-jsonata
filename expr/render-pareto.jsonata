@@ -1,0 +1,16 @@
+/* Render the loss Pareto as text, CSV, or a JSON object. */
+(
+  $csvCell := function($s) { $contains($s, /[,"\r\n]/) ? "\"" & $replace($s, "\"", "\"\"") & "\"" : $s };
+  $lines := $count(rows) = 0 ? ["(no loss)"] : (
+    $nw := $max([rows.$length(name)]);
+    [rows.(
+      $pad(name, $nw) & "  " & $pad($fixed(minutes, 1), -8) & " min  " & $pad($fixed(pct, 1), -5)
+      & "%  cum " & $pad($fixed(cum_pct, 1), -5) & "%  " & $pad("", $floor(pct / 2), "#")
+    )]
+  );
+  format = "json" ? {"by": by, "rows": [rows]}
+  : format = "csv" ? $join($append(["name,minutes,pct,cum_pct"], [rows.(
+      $csvCell(name) & "," & $fixed(minutes, 1) & "," & $fixed(pct, 1) & "," & $fixed(cum_pct, 1)
+    )]), "\n") & "\n"
+  : $join($append(["Loss Pareto by " & by & " (minutes)"], $lines), "\n") & "\n"
+)

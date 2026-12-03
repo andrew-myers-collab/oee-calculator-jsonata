@@ -1,0 +1,5 @@
+{
+  "exit": 0,
+  "stdout": "machine,date,shift,st_min,pst_min,ppt_min,dt_min,rt_min,ipt_min,git_min,total,good,availability_pct,performance_pct,quality_pct,oee_pct,oee_direct_pct,loss_availability_min,loss_performance_min,loss_quality_min,unknown_min\nDEMO-M02,2026-11-03,DAY,480.0,30.0,450.0,15.0,435.0,375.0,359.2,500,479,96.7,86.2,95.8,79.8,79.8,15.0,60.0,15.8,0.0\nDEMO-M02,2026-11-03,SWING,480.0,60.0,420.0,0.0,420.0,372.8,367.5,497,490,100.0,88.8,98.6,87.5,87.5,0.0,47.2,5.2,0.0\nDEMO-M02,2026-11-03,NIGHT,480.0,30.0,450.0,45.0,405.0,324.0,314.2,432,419,90.0,80.0,97.0,69.8,69.8,45.0,81.0,9.8,0.0\n",
+  "stderr": ""
+}

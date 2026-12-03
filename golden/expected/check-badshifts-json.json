@@ -1,0 +1,5 @@
+{
+  "exit": 1,
+  "stdout": "[\n  {\n    \"id\": \"SHF001\",\n    \"severity\": \"error\",\n    \"machine\": \"\",\n    \"where\": \"\",\n    \"message\": \"shifts do not tile 24 hours without overlap (total 1380 min)\"\n  },\n  {\n    \"id\": \"SHF002\",\n    \"severity\": \"error\",\n    \"machine\": \"\",\n    \"where\": \"\",\n    \"message\": \"break 15:00-15:30 is outside shift DAY\"\n  },\n  {\n    \"id\": \"SHF002\",\n    \"severity\": \"error\",\n    \"machine\": \"\",\n    \"where\": \"\",\n    \"message\": \"break 02:00-02:00 is outside shift NIGHT\"\n  }\n]\n",
+  "stderr": ""
+}

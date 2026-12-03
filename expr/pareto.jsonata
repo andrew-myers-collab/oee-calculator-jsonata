@@ -1,0 +1,33 @@
+/*
+  Stage 8: loss Pareto, by downtime reason or by loss category.
+  Shifts with PPT = 0 report no loss and are skipped.
+  Rows sort by minutes (descending), ties by name. Rows with no loss are left out.
+  A negative loss (P above 100%) is a gain, so it is not a loss row.
+  Percentages use the total of the rows kept, before the --top cut.
+*/
+(
+  $by := by;
+  $items := $reduce(rows, function($acc, $r) {
+    $type($r.loss_availability_min) != "number" ? $acc : $append($acc, $append(
+      $by = "category"
+        ? [{"name": "Availability loss", "v": $r.loss_availability_min}]
+        : [$each($r.downtime_by_reason, function($v, $k) { {"name": $k, "v": $v} })],
+      [{"name": "Speed and minor stops", "v": $r.loss_performance_min},
+       {"name": "Scrap and rework", "v": $r.loss_quality_min}]
+    ))
+  }, []);
+  $sums := $merge([{}, $items{name: $sum(v)}]);
+  $kept := [$sort(
+    [$filter([$each($sums, function($v, $k) { {"name": $k, "minutes": $v} })], function($x) { $x.minutes > 1e-9 })],
+    function($x, $y) { $x.minutes != $y.minutes ? $x.minutes < $y.minutes : $x.name > $y.name }
+  )];
+  $total := $sum([$kept.minutes]);
+  $rows := [$map($kept, function($x, $i) { (
+    $run := $sum([$kept[[0..$i]].minutes]);
+    {"name": $x.name, "minutes": $x.minutes, "pct": $x.minutes / $total * 100, "cum_pct": $run / $total * 100}
+  ) })];
+  {
+    "by": $by,
+    "rows": $exists(top) ? [$filter($rows, function($x, $i) { $i < top })] : $rows
+  }
+)

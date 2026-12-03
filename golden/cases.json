@@ -1,0 +1,18 @@
+[
+  {"name": "report-json-samples", "inputs": "samples", "args": ["report", "--format", "json"]},
+  {"name": "report-text-samples", "inputs": "samples", "args": ["report"]},
+  {"name": "report-csv-samples", "inputs": "samples", "args": ["report", "--format", "csv"]},
+  {"name": "report-window-csv", "inputs": "samples", "args": ["report", "--from", "2026-11-03", "--to", "2026-11-03", "--machine", "DEMO-M02", "--format", "csv"]},
+  {"name": "pareto-category-m01-json", "inputs": "samples", "args": ["pareto", "--machine", "DEMO-M01", "--by", "category", "--format", "json"]},
+  {"name": "pareto-reason-top3-text", "inputs": "samples", "args": ["pareto", "--top", "3"]},
+  {"name": "check-samples-text", "inputs": "samples", "args": ["check"]},
+  {"name": "check-defects-json", "inputs": "defects", "args": ["check", "--format", "json"]},
+  {"name": "check-defects-text", "inputs": "defects", "args": ["check"]},
+  {"name": "report-defects-json", "inputs": "defects", "args": ["report", "--format", "json"]},
+  {"name": "report-edge-json", "inputs": "edge", "args": ["report", "--format", "json"]},
+  {"name": "report-edge-text", "inputs": "edge", "args": ["report"]},
+  {"name": "check-edge-csv", "inputs": "edge", "args": ["check", "--format", "csv"]},
+  {"name": "pareto-edge-csv", "inputs": "edge", "args": ["pareto", "--format", "csv"]},
+  {"name": "check-badshifts-json", "inputs": "badshifts", "args": ["check", "--format", "json"]},
+  {"name": "report-badshifts-text", "inputs": "badshifts", "args": ["report"]}
+]

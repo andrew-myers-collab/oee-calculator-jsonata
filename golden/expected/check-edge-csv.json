@@ -1,0 +1,5 @@
+{
+  "exit": 1,
+  "stdout": "id,severity,machine,where,message\nOEE010,error,DEMO-M03,2026-11-05 A,70.0 min before the first state row left out of ST and PPT\nOEE012,error,DEMO-M03,2026-11-05 16:00,\"count row line 8: total -5, good 0\"\nOEE014,info,DEMO-M03,2026-11-05 A,\"RUN during a break for 20.0 min, counted as planned\"\nOEE014,info,DEMO-M03,2026-11-05 B,\"RUN during a break for 20.0 min, counted as planned\"\nOEE014,info,DEMO-M04,2026-11-05 B,\"RUN during a break for 20.0 min, counted as planned\"\nOEE015,error,DEMO-M03,2026-11-05 10:50,DOWN row without a reason (line 5)\nOEE016,warning,DEMO-M03,2026-11-05 15:00,counts logged while state is DOWN\nOEE016,warning,DEMO-M03,2026-11-05 15:20,counts logged while state is DOWN\nOEE016,warning,DEMO-M03,2026-11-05 23:00,counts logged while state is PLANNED\nOEE016,warning,DEMO-M04,2026-11-05 10:00,counts logged while state is PLANNED\n",
+  "stderr": ""
+}

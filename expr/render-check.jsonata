@@ -1,0 +1,15 @@
+/*
+  Render findings. Formats: text, csv, json, and lines (one text line per finding, for stderr).
+*/
+(
+  $csvCell := function($s) { $contains($s, /[,"\r\n]/) ? "\"" & $replace($s, "\"", "\"\"") & "\"" : $s };
+  $lines := [findings.(
+    id & " " & $pad(severity, 7) & " " & $join([machine, where][$ != ""], " ") & ": " & message
+  )];
+  format = "json" ? [findings]
+  : format = "lines" ? $lines
+  : format = "csv" ? $join($append(["id,severity,machine,where,message"], [findings.(
+      $join([$csvCell(id), $csvCell(severity), $csvCell(machine), $csvCell(where), $csvCell(message)], ",")
+    )]), "\n") & "\n"
+  : ($count($lines) = 0 ? "No findings." : $join($lines, "\n")) & "\n"
+)

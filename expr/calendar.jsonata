@@ -1,0 +1,44 @@
+/*
+  Stage 3: report window.
+  Pick the machines, then build the dated shift instances of the window.
+  A shift belongs to the local date on which it starts.
+  Without --from and --to, keep only the shifts that touch the span of the state rows.
+*/
+(
+  $off := cfg.offset;
+  $all := [$distinct(states.machine)];
+  $exists(machine) and $not(machine in $all) ? $error("machine '" & machine & "' has no state rows");
+  $machines := $exists(machine) ? [machine] : [$sort($all)];
+  $count($machines) = 0 ? $error("no state rows");
+  $stamps := [$filter(states, function($s) { $s.machine in $machines }).ts];
+  $first := $min($stamps);
+  $last := $max($stamps);
+  $localDay := function($ts) { $floor(($ts + $off) / 1440) };
+  $from := $exists(fromDay) ? fromDay : $localDay($first);
+  $to := $exists(toDay) ? toDay : $localDay($last);
+  $to < $from ? $error("--to is before --from");
+  $shifts := cfg.shifts;
+  $candidates := $reduce([$from..$to], function($acc, $d) {
+    $append($acc, [$map($shifts, function($sh) { (
+      $start := $d * 1440 - $off + $sh.start;
+      {
+        "date": $fromMillis($d * 86400000, "[Y0001]-[M01]-[D01]"),
+        "name": $sh.name,
+        "start": $start,
+        "end": $start + $sh.duration,
+        "breaks": [$map($sh.breaks, function($b) { {"a": $start + $b.off, "b": $start + $b.off + $b.len} })]
+      }
+    ) })])
+  }, []);
+  $sorted := [$sort($candidates, function($x, $y) { $x.start > $y.start })];
+  $insts := [$filter($sorted, function($i) {
+    ($exists(fromDay) or $i.end > $first) and ($exists(toDay) or $i.start <= $last)
+  })];
+  $count($insts) = 0 ? $error("no shifts in the report window");
+  {
+    "machines": $machines,
+    "instances": $insts,
+    "w0": $insts[0].start,
+    "w1": $insts[-1].end
+  }
+)

@@ -1,0 +1,25 @@
+/*
+  Stage 2: shift calendar checks.
+  SHF001: the shifts do not tile 24 hours without overlap.
+  SHF002: a break is empty or outside its shift.
+  Input: the shift config from stage 1. If a finding comes back, nothing else is computed.
+*/
+(
+  $hm := function($m) { $pad($string($floor($m / 60)), -2, "0") & ":" & $pad($string($m % 60), -2, "0") };
+  $ordered := [$sort($.shifts, function($x, $y) { $x.start > $y.start })];
+  $n := $count($ordered);
+  $total := $sum($ordered.duration);
+  $edgesMeet := [$map($ordered, function($s, $i) { ($s.start + $s.duration) % 1440 = $ordered[($i + 1) % $n].start })];
+  $tiled := $n > 0 and $total = 1440 and $not(false in $edgesMeet);
+  $shf001 := $tiled ? [] : [{
+    "id": "SHF001", "severity": "error", "machine": "", "where": "",
+    "message": "shifts do not tile 24 hours without overlap (total " & $string($total) & " min)"
+  }];
+  $shf002 := $reduce($.shifts, function($acc, $s) {
+    $append($acc, [$filter($s.breaks, function($b) { $b.len = 0 or $b.off + $b.len > $s.duration })].{
+      "id": "SHF002", "severity": "error", "machine": "", "where": "",
+      "message": "break " & $hm(a) & "-" & $hm(b) & " is outside shift " & $s.name
+    })
+  }, []);
+  {"findings": [$append($shf001, $shf002)]}
+)

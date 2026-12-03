@@ -1,0 +1,5 @@
+{
+  "exit": 0,
+  "stdout": "{\n  \"by\": \"category\",\n  \"rows\": [\n    {\n      \"name\": \"Speed and minor stops\",\n      \"minutes\": 374.0,\n      \"pct\": 61.211129296235676,\n      \"cum_pct\": 61.211129296235676\n    },\n    {\n      \"name\": \"Availability loss\",\n      \"minutes\": 160.0,\n      \"pct\": 26.186579378068743,\n      \"cum_pct\": 87.39770867430443\n    },\n    {\n      \"name\": \"Scrap and rework\",\n      \"minutes\": 77.0,\n      \"pct\": 12.60229132569558,\n      \"cum_pct\": 100.0\n    }\n  ]\n}\n",
+  "stderr": ""
+}

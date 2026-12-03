@@ -1,0 +1,33 @@
+/*
+  Stage 4: screen the count rows inside the window (w0 < timestamp <= w1).
+  OEE012: good > total, or a negative value.
+  OEE013: the product is not in the products file.
+  A row that fires either check is left out of the sums.
+*/
+(
+  $tz := (offset < 0 ? "-" : "+") & $pad($string($floor($abs(offset) / 60)), -2, "0") & $pad($string($abs(offset) % 60), -2, "0");
+  $fmt := function($ts) { $fromMillis($ts * 60000, "[Y0001]-[M01]-[D01] [H01]:[m01]", $tz) };
+  $prods := products;
+  $sorted := [$sort(counts, function($x, $y) { $x.ts > $y.ts })];
+  $screened := $reduce(machines, function($acc, $m) { $append($acc,
+    [$filter($sorted, function($c) { $c.machine = $m and $c.ts > $$.w0 and $c.ts <= $$.w1 }).(
+      $c := $;
+      $badNumbers := $c.total < 0 or $c.good < 0 or $c.good > $c.total;
+      $unknown := $not($exists($lookup($prods, $c.product)));
+      {
+        "count": $c,
+        "ok": $not($badNumbers or $unknown),
+        "findings": [
+          $badNumbers ? {"id": "OEE012", "machine": $m, "where": $fmt($c.ts),
+            "message": "count row line " & $c.line & ": total " & $c.total & ", good " & $c.good},
+          $unknown ? {"id": "OEE013", "machine": $m, "where": $fmt($c.ts),
+            "message": "product '" & $c.product & "' is not in the products file (line " & $c.line & ")"}
+        ]
+      }
+    )]
+  ) }, []);
+  {
+    "ok": [$screened[ok].count],
+    "findings": [$screened.findings]
+  }
+)

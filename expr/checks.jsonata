@@ -1,0 +1,99 @@
+/*
+  Stage 7: data checks. Returns all findings sorted by id, machine, where, message.
+  OEE001 error    P is above 1.0 (values are not capped).
+  OEE002 warning  A, P, Q, or OEE is outside 0..1 for another reason.
+  OEE010 error    minutes in a shift before the first state row (left out of ST and PPT).
+  OEE011 error    two state rows of one machine have the same timestamp.
+  OEE012, OEE013  come from stage 4 (count screening).
+  OEE014 info     RUN during a break (the time counts as planned).
+  OEE015 error    a DOWN or PLANNED row has an empty reason.
+  OEE016 warning  counts logged while the state is DOWN or PLANNED.
+*/
+(
+  $eps := 1e-9;
+  $severity := {
+    "OEE001": "error", "OEE002": "warning", "OEE010": "error", "OEE011": "error",
+    "OEE012": "error", "OEE013": "error", "OEE014": "info", "OEE015": "error",
+    "OEE016": "warning", "SHF001": "error", "SHF002": "error"
+  };
+  $tz := (offset < 0 ? "-" : "+") & $pad($string($floor($abs(offset) / 60)), -2, "0") & $pad($string($abs(offset) % 60), -2, "0");
+  $fmt := function($ts) { $fromMillis($ts * 60000, "[Y0001]-[M01]-[D01] [H01]:[m01]", $tz) };
+  $pct := function($x) { $fixed($x * 100, 1) & "%" };
+  $states := states;
+  $ok := okCounts;
+  $w0 := w0;
+  $w1 := w1;
+
+  $stateFindings := function($m, $rows) { (
+    $win := [$filter($rows, function($r) { $r.ts >= $w0 and $r.ts < $w1 })];
+    $n := $count($win);
+    $append(
+      [$map([0..$n - 2], function($i) { (
+        $prev := $win[$i];
+        $cur := $win[$i + 1];
+        $cur.ts = $prev.ts ? {"id": "OEE011", "machine": $m, "where": $fmt($cur.ts),
+          "message": "two state rows at the same time (lines " & $prev.line & " and " & $cur.line & ")"}
+      ) })],
+      [$filter($win, function($r) { $r.state in ["DOWN", "PLANNED"] and $r.reason = "" }).(
+        {"id": "OEE015", "machine": $m, "where": $fmt(ts), "message": state & " row without a reason (line " & line & ")"}
+      )]
+    )
+  ) };
+
+  /* The interval of a count ends at its timestamp, so use the last state row before it. */
+  $countStateFindings := function($m, $rows) {
+    [$filter($ok, function($c) { $c.machine = $m }).(
+      $c := $;
+      $last := [$filter($rows, function($r) { $r.ts < $c.ts })][-1];
+      $last.state in ["DOWN", "PLANNED"]
+        ? {"id": "OEE016", "machine": $m, "where": $fmt($c.ts), "message": "counts logged while state is " & $last.state}
+    )]
+  };
+
+  $timeFindings := function($r) { (
+    $where := $r.date & " " & $r.shift;
+    [
+      $r.unknown_raw_min > $eps ? {"id": "OEE010", "machine": $r.machine, "where": $where,
+        "message": $fixed($r.unknown_raw_min, 1) & " min before the first state row left out of ST and PPT"},
+      $r.run_in_break_min > $eps ? {"id": "OEE014", "machine": $r.machine, "where": $where,
+        "message": "RUN during a break for " & $fixed($r.run_in_break_min, 1) & " min, counted as planned"}
+    ]
+  ) };
+
+  $outside := function($x) { $type($x) = "number" and ($x < 0 or $x > 1) };
+  $resultFindings := function($r) { (
+    $where := $r.date & " " & $r.shift;
+    $pHigh := $type($r.performance) = "number" and $r.performance > 1;
+    $named := $append(
+      [{"name": "availability", "v": $r.availability}, {"name": "quality", "v": $r.quality}],
+      $pHigh ? [] : [{"name": "performance", "v": $r.performance}, {"name": "OEE", "v": $r.oee},
+                     {"name": "OEE direct", "v": $r.oee_direct}]
+    );
+    $append(
+      $pHigh ? [{"id": "OEE001", "machine": $r.machine, "where": $where,
+        "message": "performance " & $pct($r.performance) & " is above 100%: check ideal cycle time and counts"}] : [],
+      [$filter($named, function($x) { $outside($x.v) }).{
+        "id": "OEE002", "machine": $r.machine, "where": $where, "message": name & " " & $pct(v) & " is outside 0..100%"
+      }]
+    )
+  ) };
+
+  $perMachine := $reduce(machines, function($acc, $m) { (
+    $rows := [$sort($filter($states, function($s) { $s.machine = $m }), function($x, $y) { $x.ts > $y.ts })];
+    $append($append($acc, $stateFindings($m, $rows)), $countStateFindings($m, $rows))
+  ) }, []);
+  $perShift := $reduce(rows, function($acc, $r) { $append($append($acc, $timeFindings($r)), $resultFindings($r)) }, []);
+  $all := $append($append($perMachine, countFindings), $perShift);
+
+  $after := function($x, $y) {
+    $x.id != $y.id ? $x.id > $y.id
+    : $x.machine != $y.machine ? $x.machine > $y.machine
+    : $x.where != $y.where ? $x.where > $y.where
+    : $x.message > $y.message
+  };
+  {
+    "findings": [$sort($all, $after).{
+      "id": id, "severity": $lookup($severity, id), "machine": machine, "where": where, "message": message
+    }]
+  }
+)
