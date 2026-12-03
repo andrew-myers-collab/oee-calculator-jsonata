@@ -1,5 +1,7 @@
 # oee-calculator-jsonata
 
+[![ci](https://github.com/andrew-myers-collab/oee-calculator-jsonata/actions/workflows/ci.yml/badge.svg)](https://github.com/andrew-myers-collab/oee-calculator-jsonata/actions/workflows/ci.yml)
+
 Overall equipment effectiveness (OEE) is often computed in spreadsheets with a different definition at each site, so two numbers called "OEE" cannot be compared. This tool reads machine state logs and production counts, computes availability, performance, quality, and OEE per machine and shift with one stated set of formulas, prints a loss Pareto that shows where the lost time went, and runs data checks. It is a port of the Python tool `oee-calculator` to JSONata: every formula and rule is a JSONata expression in `expr/`, and a small Node.js runner reads the files and calls the expressions. Node.js 20 or later, one dependency (`jsonata`).
 
 ## Quick start
